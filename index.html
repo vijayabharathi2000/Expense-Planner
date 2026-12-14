@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="description" content="Plan monthly chit funds, fixed spends and salary.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<title>Monthly Expense Planner</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#6b7585; --line:#e3e7ee;
+    --accent:#2563eb; --accent-soft:#e8f0ff; --good:#15803d; --warn:#b45309; --danger:#b91c1c;
+    --row-now:#fff8e1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#12161c; --card:#1b212a; --text:#e6e9ef; --muted:#8f9aab; --line:#2a323e;
+      --accent:#6ea0ff; --accent-soft:#1e2a44; --good:#4ade80; --warn:#fbbf24; --danger:#f87171;
+      --row-now:#2b2610;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:1100px; margin:0 auto; padding:20px 16px 60px; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  h1 { font-size:22px; margin:0; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  .muted { color:var(--muted); }
+  .small { font-size:13px; }
+  nav { display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap; }
+  nav button { background:transparent; border:1px solid var(--line); color:var(--text); padding:8px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+  nav button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:16px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .stat .label { color:var(--muted); font-size:13px; }
+  .stat .value { font-size:24px; font-weight:650; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .stat .sub { color:var(--muted); font-size:12px; }
+  .statement .line { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:16px; }
+  .statement .amt { font-variant-numeric:tabular-nums; font-weight:600; display:flex; align-items:center; gap:8px; white-space:nowrap; }
+  .statement .income { border-bottom:0; color:var(--good); font-weight:650; }
+  .statement .gap { height:6px; border-bottom:1px solid var(--line); }
+  .statement .totalline { border-top:2px solid var(--text); border-bottom:0; margin-top:6px; font-size:18px; font-weight:700; }
+  .statement .balline { border-bottom:0; font-weight:650; }
+  .statement .balline.pos { color:var(--good); }
+  .statement .balline.neg { color:var(--danger); }
+  .month-bar { display:flex; gap:8px; align-items:center; }
+  .month-bar select { flex:1; min-width:0; font-weight:600; }
+  .month-bar .btn { min-width:44px; }
+  .month-bar .btn:disabled { opacity:.4; cursor:default; }
+  .radios { display:flex; flex-direction:column; gap:8px; font-size:14px; }
+  .radios label { display:flex; gap:8px; align-items:flex-start; }
+  .radios input { min-height:0; margin-top:3px; }
+  .badge { display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; background:var(--accent-soft); color:var(--accent); margin-left:6px; vertical-align:middle; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  input, select, textarea { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:7px 10px; }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .btn { background:var(--accent); color:#fff; border:0; padding:8px 14px; border-radius:8px; cursor:pointer; }
+  .btn.ghost { background:transparent; color:var(--text); border:1px solid var(--line); }
+  .btn.danger { background:transparent; color:var(--danger); border:1px solid var(--line); }
+  .btn.sm { padding:4px 9px; font-size:13px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .row.end { justify-content:flex-end; }
+  .item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
+  .item:last-child { border-bottom:0; }
+  .item .amt { font-variant-numeric:tabular-nums; font-weight:600; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:760px) { .grid2 { grid-template-columns:1fr; } }
+  .empty { color:var(--muted); padding:12px 0; }
+  dialog { border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--text); padding:20px; width:min(640px,94vw); max-height:92vh; overflow:auto; }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  label.f { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  label.f input, label.f select { color:var(--text); }
+  .amount-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:8px; margin:10px 0; }
+  .amount-grid label { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:13px; color:var(--muted); }
+  .amount-grid input { width:90px; text-align:right; }
+  .handle { cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; padding:6px 10px 6px 2px; margin-right:4px; color:var(--muted); font-size:20px; line-height:1; border-radius:6px; }
+  .handle:hover, .handle:focus-visible { color:var(--accent); }
+  .fx { background:var(--card); }
+  .fx.dragging { background:var(--accent-soft); box-shadow:0 6px 18px rgba(0,0,0,.18); position:relative; z-index:2; cursor:grabbing; }
+  .progress { height:6px; background:var(--line); border-radius:99px; overflow:hidden; margin-top:6px; }
+  .progress > div { height:100%; background:var(--accent); }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--muted); margin-right:7px; vertical-align:middle; }
+  .dot.ok { background:var(--good); } .dot.busy { background:var(--warn); } .dot.err { background:var(--danger); }
+  .msg-err, .msg-ok { color:var(--danger); font-size:13px; min-height:18px; margin:6px 0; }
+  .msg-ok { color:var(--good); }
+  .btn, nav button, input, select { min-height:38px; }
+  .btn.sm { min-height:32px; }
+  body { padding-bottom:env(safe-area-inset-bottom); }
+
+  /* ---------- tablet ---------- */
+  @media (max-width:900px) {
+    .wrap { padding:16px 12px 40px; }
+  }
+
+  /* ---------- phone ---------- */
+  @media (max-width:640px) {
+    body { font-size:16px; }
+    input, select, textarea { font-size:16px; } /* stops iOS zoom-on-focus */
+    .wrap { padding:12px 12px 96px; }
+    h1 { font-size:19px; }
+    header { margin-bottom:12px; }
+    header .row { width:100%; }
+    header .row .btn { flex:1; }
+
+    /* bottom tab bar */
+    nav { position:fixed; left:0; right:0; bottom:0; z-index:20; margin:0; gap:0; background:var(--card);
+          border-top:1px solid var(--line); padding:6px 6px calc(6px + env(safe-area-inset-bottom)); }
+    nav button { flex:1; border:0; border-radius:10px; padding:10px 4px; font-size:14px; }
+
+    .stats { grid-template-columns:1fr; gap:8px; }
+    .month-bar { padding:10px; }
+    .month-bar { flex-wrap:wrap; }
+    .month-bar #todayM { flex:1 1 100%; }
+    .card { padding:12px; border-radius:12px; }
+
+    .item { flex-wrap:wrap; }
+    .item > .row { margin-left:auto; }
+
+    /* dialogs become full-width sheets */
+    dialog { width:100vw; max-width:100vw; max-height:94vh; margin:auto 0 0 0; border-radius:16px 16px 0 0; padding:16px; }
+    .amount-grid { grid-template-columns:1fr 1fr; }
+    .amount-grid input { width:80px; }
+    .row.end .btn { flex:1; }
+    #extraForm input { flex:1 1 100%; }
+    #extraForm .btn { flex:1 1 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Monthly Expense Planner</h1>
+      <div class="muted small" id="saveNote">Chit funds + fixed spends, month by month. Data is saved on this device.</div>
+    </div>
+    <div class="row">
+      <button class="btn ghost sm" id="btnSync" hidden><span class="dot" id="syncDot"></span><span id="syncLabel">Sync</span></button>
+      <button class="btn ghost sm" id="btnExport">Backup (download)</button>
+      <button class="btn ghost sm" id="btnImport">Restore</button>
+      <input type="file" id="fileImport" accept=".json" hidden>
+    </div>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="overview" class="active">Monthly view</button>
+    <button data-tab="chits">Chit funds</button>
+    <button data-tab="fixed">Fixed spends</button>
+  </nav>
+
+  <!-- OVERVIEW -->
+  <section id="tab-overview">
+    <div class="card month-bar">
+      <button class="btn ghost" id="prevM" aria-label="Previous month">‹</button>
+      <select id="monthSel" aria-label="Choose month"></select>
+      <button class="btn ghost" id="nextM" aria-label="Next month">›</button>
+      <button class="btn ghost sm" id="todayM">This month</button>
+    </div>
+    <div class="card" id="detail"></div>
+  </section>
+
+  <!-- SALARY dialog -->
+  <dialog id="salaryDlg">
+    <form method="dialog" id="salaryForm">
+      <h2>Update salary</h2>
+      <div class="row" style="margin-bottom:8px">
+        <label class="f" style="flex:1; min-width:130px">Salary per month<input id="sAmt" type="number" min="0" step="any" required></label>
+        <label class="f" id="sFromWrap" style="flex:1; min-width:150px">Applies from<input id="sFrom" type="month"></label>
+      </div>
+      <div class="small muted" id="sNote"></div>
+      <div id="sHistory"></div>
+      <div class="row end" style="margin-top:14px">
+        <button type="button" class="btn ghost" id="salaryCancel">Close</button>
+        <button type="submit" class="btn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+<!-- CHITS -->
+  <section id="tab-chits" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px">
+        <h2 style="margin:0">Chit funds</h2>
+        <button class="btn" id="addChit">+ Add chit fund</button>
+      </div>
+      <div id="chitList"></div>
+    </div>
+  </section>
+
+  <!-- FIXED -->
+  <section id="tab-fixed" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px">
+        <h2 style="margin:0">Fixed monthly spends <span class="muted small">(rent, LIC, SIP… repeat every month)</span></h2>
+        <button class="btn" id="addFixed">+ Add fixed spend</button>
+      </div>
+      <div id="fixedList"></div>
+    </div>
+  </section>
+</div>
+
+<!-- Chit dialog -->
+<dialog id="chitDlg">
+  <form method="dialog" id="chitForm">
+    <h2 id="chitDlgTitle">Chit fund</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label class="f" style="flex:2; min-width:160px">Name<input id="cName" required placeholder="e.g. Chit A"></label>
+      <label class="f" style="flex:1; min-width:140px">First installment month<input id="cStart" type="month" required></label>
+      <label class="f" style="width:110px">Tenure (months)<input id="cTenure" type="number" min="1" max="120" required value="20"></label>
+    </div>
+
+    <label class="f" style="margin-bottom:10px; max-width:260px">Removed after (optional — clear it to bring the chit back)<input id="cStop" type="month"></label>
+
+    <div class="card" style="background:var(--bg); margin-bottom:10px">
+      <div class="small muted" style="margin-bottom:8px">Fill amounts quickly (optional) — or type each month below.</div>
+      <div class="row">
+        <input id="cFillAmt" type="number" min="0" placeholder="Same amount for all" style="width:180px">
+        <button type="button" class="btn ghost sm" id="cFillBtn">Fill all</button>
+        <span class="muted small">or</span>
+        <button type="button" class="btn ghost sm" id="cPasteToggle">Paste / upload list</button>
+      </div>
+      <div id="pasteBox" hidden style="margin-top:10px">
+        <textarea id="cPaste" rows="3" style="width:100%" placeholder="Paste amounts in order, separated by comma, space or new line. e.g. 25000, 24500, 24000 …  (one value per month)"></textarea>
+        <div class="row" style="margin-top:6px">
+          <button type="button" class="btn sm" id="cPasteApply">Apply list</button>
+          <label class="btn ghost sm" style="cursor:pointer">Upload .csv/.txt<input type="file" id="cFile" accept=".csv,.txt" hidden></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="small muted">Installment per month <span id="cTotal"></span></div>
+    <div class="amount-grid" id="cGrid"></div>
+
+    <div class="row end">
+      <button type="button" class="btn ghost" id="chitCancel">Cancel</button>
+      <button type="submit" class="btn" id="chitSave" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Fixed dialog -->
+<dialog id="fixedDlg">
+  <form method="dialog" id="fixedForm">
+    <h2 id="fixedDlgTitle">Fixed spend</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label class="f" style="flex:2; min-width:160px">Name<input id="fName" required placeholder="e.g. Rent"></label>
+      <label class="f" style="flex:1; min-width:120px"><span id="fAmtLbl">Amount / month</span><input id="fAmt" type="number" min="0" step="any" required></label>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <label class="f" style="flex:1; min-width:150px"><span id="fStartLbl">Starts from (optional)</span><input id="fStart" type="month"></label>
+      <label class="f" style="flex:1; min-width:150px">Ends after (optional)<input id="fEnd" type="month"></label>
+    </div>
+    <div class="small muted" id="fNote" style="margin-bottom:4px"></div>
+    <div id="fHistory" style="margin-bottom:12px"></div>
+    <div class="row end">
+      <button type="button" class="btn ghost" id="fixedCancel">Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Edit one month's chit due -->
+<dialog id="dueDlg">
+  <form method="dialog" id="dueForm">
+    <h2 id="dueTitle">Chit due</h2>
+    <label class="f" style="margin-bottom:10px">Due amount for this month<input id="dueAmt" type="number" min="0" step="any" required></label>
+    <label class="row small" style="gap:8px; margin-bottom:6px"><input type="checkbox" id="dueLater" style="min-height:0"> Use the same amount for all later months too</label>
+    <div class="small muted" id="dueNote" style="margin-bottom:14px"></div>
+    <div class="row end">
+      <button type="button" class="btn ghost" id="dueCancel">Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Edit one extra spend -->
+<dialog id="extraDlg">
+  <form method="dialog" id="editExtraForm">
+    <h2 id="xTitle">Edit spending</h2>
+    <div class="row" style="margin-bottom:14px">
+      <label class="f" style="flex:2; min-width:160px">Name<input id="xDesc" required></label>
+      <label class="f" style="flex:1; min-width:120px">Total amount<input id="xAmt" type="number" min="0" step="any" required></label>
+    </div>
+    <div class="row end">
+      <button type="button" class="btn ghost" id="xCancel">Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Remove-from-month dialog (used for chits and fixed spends) -->
+<dialog id="stopDlg">
+  <form method="dialog" id="stopForm">
+    <h2 id="stopTitle">Remove</h2>
+    <label class="f" style="margin-bottom:8px">Remove from<input id="stopFrom" type="month" required></label>
+    <div class="small muted" style="margin-bottom:14px">It will no longer count in this month or any later month. Earlier months stay exactly as they were.</div>
+    <div class="row end">
+      <button type="button" class="btn ghost" id="stopCancel">Cancel</button>
+      <button type="submit" class="btn" style="background:var(--danger)">Remove</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Cloud sync: sign in -->
+<dialog id="syncDlg">
+  <h2>Sync across devices</h2>
+  <div id="syncOut">
+    <div class="small muted" style="margin-bottom:10px">Sign in on your phone and laptop with the same account and your data stays the same on both. It still works offline and syncs when you're back online.</div>
+    <form id="authForm" class="row" style="flex-direction:column; align-items:stretch">
+      <label class="f">Email<input id="aEmail" type="email" autocomplete="username" required></label>
+      <label class="f">Password<input id="aPass" type="password" autocomplete="current-password" minlength="6" required></label>
+      <div class="msg-err" id="aErr" role="alert"></div>
+      <div class="row end">
+        <button type="button" class="btn ghost" id="aClose">Close</button>
+        <button type="button" class="btn ghost" id="aCreate">Create account</button>
+        <button type="submit" class="btn">Sign in</button>
+      </div>
+    </form>
+  </div>
+  <div id="syncIn" hidden>
+    <div style="margin-bottom:4px">Signed in as <b id="syncUser"></b></div>
+    <div class="small muted" id="syncState" style="margin-bottom:14px"></div>
+    <div class="row end">
+      <button type="button" class="btn ghost" id="sClose">Close</button>
+      <button type="button" class="btn ghost" id="sNow">Sync now</button>
+      <button type="button" class="btn danger" id="sOut">Sign out</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Cloud sync: first-time conflict -->
+<dialog id="conflictDlg">
+  <h2>Which data should we keep?</h2>
+  <div class="small muted" style="margin-bottom:14px" id="conflictMsg"></div>
+  <div class="row end" style="flex-direction:column; align-items:stretch">
+    <button type="button" class="btn" id="useMerge">Merge both (keep everything from both)</button>
+    <button type="button" class="btn ghost" id="useCloud">Use the cloud data (replaces this device)</button>
+    <button type="button" class="btn ghost" id="useLocal">Use this device's data (replaces the cloud)</button>
+  </div>
+  <div class="small muted" style="margin-top:12px">Merge keeps both sides; if you typed the same chit or spend on each device you'll see it twice and can delete one.</div>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const KEY = 'expense-planner-v1';
+
+  // ---------- state ----------
+  let state = load();
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.chits) return withSalary(s); } catch (e) {}
+    return withSalary({ chits: [], fixed: [], extras: [] });
+  }
+  function withSalary(s) {
+    s.extras = s.extras || [];
+    s.fixed = (s.fixed || []).map(f => { // migrate older format {amount} -> amount history
+      if (!Array.isArray(f.history)) { f.history = [{ from: f.start || '0000-01', amount: Number(f.amount) || 0 }]; delete f.amount; }
+      return f;
+    });
+    if (!Array.isArray(s.salary)) { // migrate older format {def, by}
+      const old = s.salary || {}, out = [];
+      if (Number(old.def) > 0) out.push({ from: '0000-01', amount: Number(old.def) });
+      Object.keys(old.by || {}).forEach(ym => {
+        out.push({ from: ym, amount: Number(old.by[ym]) });
+        const nxt = addMonths(ym, 1);
+        if (!(old.by || {})[nxt]) out.push({ from: nxt, amount: Number(old.def) || 0 });
+      });
+      s.salary = out.sort((a, b) => a.from < b.from ? -1 : 1);
+    }
+    return s;
+  }
+  // salary in effect for a month = the latest entry that starts on/before it
+  function salaryFor(ym) {
+    let amt = 0;
+    for (const e of state.salary) if (e.from <= ym) amt = Number(e.amount) || 0;
+    return amt;
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { alert('Could not save to browser storage.'); }
+    window.dispatchEvent(new Event('planner:saved')); // sync.js pushes to the cloud
+  }
+  // hooks for sync.js (kept tiny so the app still works with sync.js missing)
+  window.plannerBridge = {
+    get: () => state,
+    // swap in data that came from the cloud (does not fire 'planner:saved', so it isn't pushed back)
+    replace(s) {
+      state = withSalary({ chits: s.chits || [], fixed: s.fixed || [], extras: s.extras || [], salary: s.salary });
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+      render();
+    },
+  };
+  const uid = () => Math.random().toString(36).slice(2, 10);
+
+  // ---------- helpers ----------
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
+  const nowYM = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  function addMonths(ym, n) {
+    const [y, m] = ym.split('-').map(Number);
+    const t = y * 12 + (m - 1) + n;
+    return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0');
+  }
+  const diffMonths = (a, b) => { const [ay, am] = a.split('-').map(Number), [by, bm] = b.split('-').map(Number); return (by - ay) * 12 + (bm - am); };
+  const label = (ym, long) => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleString('en-IN', { month: long ? 'long' : 'short', year: 'numeric' }); };
+
+  // chit installment for a month: {amount, n, of} or null if not running
+  function chitInstallment(c, ym) {
+    const i = diffMonths(c.start, ym);
+    if (i < 0 || i >= c.amounts.length) return null;
+    if (c.stop && ym > c.stop) return null; // removed from a later month onwards
+    return { amount: Number(c.amounts[i]) || 0, n: i + 1, of: c.amounts.length };
+  }
+  const fixedActive = (f, ym) => (!f.start || ym >= f.start) && (!f.end || ym <= f.end);
+  // amount in effect for a month = latest history entry that starts on/before it
+  function fixedAmount(f, ym) {
+    let amt = f.history[0] ? Number(f.history[0].amount) : 0;
+    for (const e of f.history) if (e.from <= ym) amt = Number(e.amount) || 0;
+    return amt;
+  }
+
+  function monthData(ym) {
+    const chits = state.chits.map(c => ({ c, inst: chitInstallment(c, ym) })).filter(x => x.inst);
+    const fixed = state.fixed.filter(f => fixedActive(f, ym));
+    const extras = state.extras.filter(e => e.month === ym);
+    const chitTotal = chits.reduce((s, x) => s + x.inst.amount, 0);
+    const fixedTotal = fixed.reduce((s, f) => s + fixedAmount(f, ym), 0);
+    const extraTotal = extras.reduce((s, e) => s + Number(e.amount), 0);
+    return { ym, chits, fixed, extras, chitTotal, fixedTotal, extraTotal,
+             committed: chitTotal + fixedTotal, total: chitTotal + fixedTotal + extraTotal };
+  }
+
+  // ---------- UI state ----------
+  let tab = 'overview';
+  let selected = nowYM();
+  let addNote = ''; // one-off message shown under the "Add spending" form
+
+  // ---------- tabs ----------
+  $('tabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-tab]'); if (!b) return;
+    tab = b.dataset.tab;
+    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+    ['overview', 'chits', 'fixed'].forEach(t => $('tab-' + t).hidden = t !== tab);
+    render();
+  });
+
+  // ---------- month view ----------
+  function monthList() {
+    const cur = nowYM();
+    let lo = addMonths(cur, -6), hi = addMonths(cur, 24);
+    state.chits.forEach(c => {
+      if (c.start < lo) lo = c.start;
+      const e = addMonths(c.start, c.amounts.length - 1); if (e > hi) hi = e;
+    });
+    state.extras.forEach(e => { if (e.month < lo) lo = e.month; if (e.month > hi) hi = e.month; });
+    const out = []; for (let m = lo; m <= hi; m = addMonths(m, 1)) out.push(m);
+    return out;
+  }
+
+  function renderOverview() {
+    const cur = nowYM(), list = monthList();
+    if (!list.includes(selected)) selected = cur;
+    const d = monthData(selected), sal = salaryFor(selected), hasSal = sal > 0;
+    const idx = list.indexOf(selected);
+
+    $('monthSel').innerHTML = list.map(m => `<option value="${m}" ${m === selected ? 'selected' : ''}>${label(m, true)}${m === cur ? ' (this month)' : ''}</option>`).join('');
+    $('prevM').disabled = idx <= 0;
+    $('nextM').disabled = idx >= list.length - 1;
+    $('todayM').hidden = selected === cur;
+
+    const bal = sal - d.total;
+    const line = (name, amt, note = '', extra = '') =>
+      `<div class="line"><span class="name">${name}${note ? ` <span class="muted small">${note}</span>` : ''}</span><span class="amt">${extra}${inr(amt)}</span></div>`;
+
+    const salaryLine = `<div class="line income"><span class="name">Salary <span class="muted small">${state.salary.some(e => e.from === selected) ? '(changed this month)' : ''}</span></span>
+      <span class="amt">${hasSal ? inr(sal) : '<span class="muted">not set</span>'} <button class="btn ghost sm" id="editSalary">${hasSal ? 'Edit' : 'Set salary'}</button></span></div>`;
+    const fixedLines = d.fixed.map(f => line(esc(f.name), fixedAmount(f, selected))).join('');
+    const chitLines = d.chits.map(({ c, inst }) => line(esc(c.name), inst.amount, `${inst.n} of ${inst.of}`, `<button class="btn ghost sm" data-due="${c.id}" title="Change this month's due">Edit due</button> `)).join('');
+    const extraLines = d.extras.map(e => line(esc(e.desc), e.amount, '', `<button class="btn ghost sm" data-editx="${e.id}" title="Edit name or amount">Edit</button> <button class="btn danger sm" data-del="${e.id}" title="Remove">✕</button> `)).join('');
+    const names = [...new Set(state.extras.map(e => e.desc.trim()))].sort((a, b) => a.localeCompare(b));
+
+    $('detail').innerHTML = `
+      <h2>${label(selected, true)}${selected === cur ? '<span class="badge">now</span>' : ''}</h2>
+      <div class="statement">
+        ${salaryLine}
+        <div class="gap"></div>
+        ${chitLines || (state.chits.length ? '<div class="empty small">No chit installments this month.</div>' : '<div class="empty small">No chit funds yet — add them in the “Chit funds” tab.</div>')}
+        ${fixedLines || '<div class="empty small">No fixed spends yet — add rent, SIP, LIC in the “Fixed spends” tab.</div>'}
+        ${extraLines}
+        <div class="line totalline"><span class="name">Total spending</span><span class="amt">${inr(d.total)}</span></div>
+        ${hasSal ? `<div class="line balline ${bal < 0 ? 'neg' : 'pos'}"><span class="name">${bal < 0 ? 'Over salary by' : 'Balance left'}</span><span class="amt">${inr(Math.abs(bal))}</span></div>` : ''}
+      </div>
+      <form id="extraForm" class="row" style="margin-top:18px">
+        <input id="eDesc" list="extraNames" autocomplete="off" placeholder="Add spending (e.g. Petrol)" required style="flex:2; min-width:140px">
+        <datalist id="extraNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+        <input id="eAmt" type="number" min="0" step="any" placeholder="Amount" required style="flex:1; min-width:90px">
+        <button class="btn">Add</button>
+      </form>
+      <div class="small" id="addNote" style="margin-top:6px; color:var(--good)">${esc(addNote)}</div>
+      <div class="muted small" style="margin-top:6px">Spending the same thing again (e.g. Petrol)? Add it with the same name and the amount is added to the existing line for ${label(selected)}. Use Edit to correct a name or total. Rent, SIP, LIC and chit installments are filled in automatically.</div>`;
+    addNote = '';
+
+    $('editSalary').onclick = openSalary;
+    $('detail').querySelectorAll('[data-due]').forEach(b => b.onclick = () => openDue(b.dataset.due));
+    $('detail').querySelectorAll('[data-editx]').forEach(b => b.onclick = () => openExtra(b.dataset.editx));
+    $('extraForm').onsubmit = e => {
+      e.preventDefault();
+      const desc = $('eDesc').value.trim(), amt = Number($('eAmt').value);
+      const hit = state.extras.find(x => x.month === selected && x.desc.trim().toLowerCase() === desc.toLowerCase());
+      if (hit) { // same spend again this month: add to the existing line instead of duplicating it
+        hit.amount = Math.round((Number(hit.amount) + amt) * 100) / 100;
+        addNote = `Added ${inr(amt)} to “${hit.desc}”. It is now ${inr(hit.amount)}.`;
+      } else state.extras.push({ id: uid(), month: selected, desc, amount: amt });
+      save(); renderOverview();
+    };
+    $('detail').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      state.extras = state.extras.filter(x => x.id !== b.dataset.del); save(); renderOverview();
+    });
+  }
+
+  // ---------- edit one extra spend ----------
+  let editingExtra = null;
+  function openExtra(id) {
+    const x = state.extras.find(v => v.id === id); if (!x) return;
+    editingExtra = id;
+    $('xTitle').textContent = 'Edit spending — ' + label(x.month, true);
+    $('xDesc').value = x.desc; $('xAmt').value = x.amount;
+    $('extraDlg').showModal();
+  }
+  $('xCancel').onclick = () => $('extraDlg').close();
+  $('editExtraForm').onsubmit = e => {
+    e.preventDefault();
+    const x = state.extras.find(v => v.id === editingExtra); if (!x) return $('extraDlg').close();
+    x.desc = $('xDesc').value.trim(); x.amount = Number($('xAmt').value) || 0;
+    save(); $('extraDlg').close(); renderOverview();
+  };
+
+  $('monthSel').onchange = e => { selected = e.target.value; renderOverview(); };
+  $('prevM').onclick = () => { selected = addMonths(selected, -1); renderOverview(); };
+  $('nextM').onclick = () => { selected = addMonths(selected, 1); renderOverview(); };
+  $('todayM').onclick = () => { selected = nowYM(); renderOverview(); };
+
+  // ---------- salary dialog ----------
+  const BEGIN = '0000-01'; // "since the beginning" marker for the first salary entry
+  function openSalary() {
+    const hist = state.salary;
+    $('sAmt').value = salaryFor(selected) || '';
+    $('sFrom').value = selected;
+    $('sFromWrap').hidden = hist.length === 0;
+    $('sNote').textContent = hist.length === 0
+      ? 'This will be used for all months. You can change it later and the older months will keep this amount.'
+      : 'Applies from the chosen month onwards. Earlier months keep their old salary.';
+    renderSalaryHistory();
+    $('salaryDlg').showModal();
+  }
+  function renderSalaryHistory() {
+    $('sHistory').innerHTML = state.salary.length
+      ? '<div class="muted small" style="margin:12px 0 2px">Salary history</div>' + state.salary.map(e =>
+          `<div class="item"><span>${e.from === BEGIN ? 'Initial' : 'From ' + label(e.from)}</span><span class="row"><span class="amt">${inr(e.amount)}</span><button type="button" class="btn danger sm" data-rmsal="${e.from}" title="Remove">✕</button></span></div>`).join('')
+      : '';
+    $('sHistory').querySelectorAll('[data-rmsal]').forEach(b => b.onclick = () => {
+      state.salary = state.salary.filter(x => x.from !== b.dataset.rmsal);
+      save(); renderSalaryHistory(); renderOverview();
+    });
+  }
+  $('salaryCancel').onclick = () => $('salaryDlg').close();
+  $('salaryForm').onsubmit = e => {
+    e.preventDefault();
+    const amt = Number($('sAmt').value) || 0;
+    const from = state.salary.length === 0 ? BEGIN : $('sFrom').value;
+    if (!from) return;
+    state.salary = state.salary.filter(x => x.from !== from).concat({ from, amount: amt }).sort((a, b) => a.from < b.from ? -1 : 1);
+    save(); $('salaryDlg').close(); renderOverview();
+  };
+
+  // ---------- chit list ----------
+  function renderChits() {
+    const cur = nowYM();
+    $('chitList').innerHTML = state.chits.length ? state.chits.map(c => {
+      const n = c.stop ? Math.max(1, Math.min(c.amounts.length, diffMonths(c.start, c.stop) + 1)) : c.amounts.length; // months actually running
+      const stopped = n < c.amounts.length;
+      const end = addMonths(c.start, n - 1);
+      const done = end < cur;
+      const paid = Math.min(n, Math.max(0, diffMonths(c.start, cur)));
+      const pct = Math.round(paid / n * 100);
+      const remaining = c.amounts.slice(Math.max(0, diffMonths(c.start, cur)), n).reduce((s, a) => s + Number(a), 0);
+      return `<div class="item fx" data-id="${c.id}" style="align-items:flex-start">
+        <span class="handle" tabindex="0" role="button" aria-label="Drag to reorder ${esc(c.name)}" title="Drag to reorder">⠿</span>
+        <div style="flex:1; min-width:0">
+          <b>${esc(c.name)}</b> ${done ? `<span class="badge">${stopped ? 'removed' : 'completed'}</span>` : ''}
+          <div class="muted small">${label(c.start)} → ${label(end)} · ${n} months${stopped ? ` (removed after ${label(end)})` : ''} · ${done ? 'finished' : 'remaining ' + inr(remaining)}</div>
+          <div class="progress"><div style="width:${done ? 100 : pct}%"></div></div>
+        </div>
+        <div class="row"><button class="btn ghost sm" data-edit="${c.id}">Edit</button><button class="btn danger sm" data-rm="${c.id}">Delete</button></div>
+      </div>`;
+    }).join('') : '<div class="empty">No chit funds yet. Click “Add chit fund”.</div>';
+    $('chitList').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openChit(b.dataset.edit));
+    $('chitList').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => openStop('chit', b.dataset.rm));
+    enableDrag($('chitList'), 'chits', renderChits);
+  }
+
+  // ---------- edit one month's chit due ----------
+  let dueTarget = null;
+  function openDue(id) {
+    const c = state.chits.find(x => x.id === id), i = diffMonths(c.start, selected);
+    dueTarget = { id, i };
+    $('dueTitle').textContent = c.name + ' — ' + label(selected, true);
+    $('dueAmt').value = c.amounts[i]; $('dueLater').checked = false;
+    const left = c.amounts.length - i - 1;
+    $('dueNote').textContent = 'Only ' + label(selected) + ' changes. Earlier months are not touched.' + (left > 0 ? ' Tick the box to also set the ' + left + ' later month' + (left > 1 ? 's' : '') + ' to this amount.' : '');
+    $('dueDlg').showModal();
+  }
+  $('dueCancel').onclick = () => $('dueDlg').close();
+  $('dueForm').onsubmit = e => {
+    e.preventDefault();
+    const c = state.chits.find(x => x.id === dueTarget.id), v = Number($('dueAmt').value) || 0;
+    const last = $('dueLater').checked ? c.amounts.length - 1 : dueTarget.i;
+    for (let k = dueTarget.i; k <= last; k++) c.amounts[k] = v;
+    save(); $('dueDlg').close(); render();
+  };
+
+  // ---------- remove from a month onwards ----------
+  let stopTarget = null;
+  function openStop(kind, id) {
+    const item = (kind === 'chit' ? state.chits : state.fixed).find(x => x.id === id);
+    stopTarget = { kind, id };
+    $('stopTitle').textContent = `Remove "${item.name}"`;
+    $('stopFrom').value = nowYM();
+    $('stopDlg').showModal();
+  }
+  $('stopCancel').onclick = () => $('stopDlg').close();
+  $('stopForm').onsubmit = e => {
+    e.preventDefault();
+    const from = $('stopFrom').value; if (!from || !stopTarget) return;
+    const prev = addMonths(from, -1);
+    if (stopTarget.kind === 'chit') {
+      const c = state.chits.find(x => x.id === stopTarget.id);
+      if (from <= c.start) state.chits = state.chits.filter(x => x.id !== c.id); // nothing in the past to keep
+      else c.stop = prev;
+    } else {
+      const f = state.fixed.find(x => x.id === stopTarget.id);
+      if (f.start && from <= f.start) state.fixed = state.fixed.filter(x => x.id !== f.id);
+      else f.end = f.end && f.end < prev ? f.end : prev; // keep an earlier end date if it already had one
+    }
+    save(); $('stopDlg').close(); render();
+  };
+
+  // ---------- chit dialog ----------
+  let editing = null; // working copy {id?, name, start, amounts[]}
+  function openChit(id) {
+    const c = id ? state.chits.find(x => x.id === id) : null;
+    editing = c ? { id: c.id, name: c.name, start: c.start, amounts: c.amounts.slice() }
+                : { name: '', start: nowYM(), amounts: Array(20).fill('') };
+    $('chitDlgTitle').textContent = c ? 'Edit chit fund' : 'Add chit fund';
+    $('cName').value = editing.name; $('cStart').value = editing.start; $('cTenure').value = editing.amounts.length;
+    $('cStop').value = c ? c.stop || '' : '';
+    $('cFillAmt').value = ''; $('cPaste').value = ''; $('pasteBox').hidden = true;
+    renderGrid(); $('chitDlg').showModal();
+  }
+  function renderGrid() {
+    $('cGrid').innerHTML = editing.amounts.map((a, i) =>
+      `<label${editing.id && addMonths(editing.start || nowYM(), i) < nowYM() ? ' style="opacity:.55" title="Past month"' : ''}>${label(addMonths(editing.start || nowYM(), i))}<input type="number" min="0" step="any" data-i="${i}" value="${a === '' ? '' : a}"></label>`).join('');
+    $('cGrid').querySelectorAll('input').forEach(inp => inp.oninput = () => { editing.amounts[inp.dataset.i] = inp.value; updTotal(); });
+    updTotal();
+  }
+  function updTotal() {
+    const t = editing.amounts.reduce((s, a) => s + (Number(a) || 0), 0);
+    $('cTotal').textContent = `· total over tenure ${inr(t)}`;
+  }
+  function setTenure(n) {
+    n = Math.max(1, Math.min(120, n || 1));
+    while (editing.amounts.length < n) editing.amounts.push('');
+    editing.amounts.length = n;
+  }
+  $('addChit').onclick = () => openChit();
+  $('cTenure').onchange = e => { setTenure(Number(e.target.value)); $('cTenure').value = editing.amounts.length; renderGrid(); };
+  $('cStart').onchange = e => { if (e.target.value) { editing.start = e.target.value; renderGrid(); } };
+  $('cFillBtn').onclick = () => {
+    const v = $('cFillAmt').value; if (v === '') return;
+    const first = editing.id ? Math.max(0, diffMonths(editing.start, nowYM())) : 0; // keep earlier months of an existing chit
+    editing.amounts = editing.amounts.map((a, i) => i < first ? a : Number(v)); renderGrid();
+  };
+  $('cPasteToggle').onclick = () => { $('pasteBox').hidden = !$('pasteBox').hidden; };
+  $('cPasteApply').onclick = () => {
+    const nums = $('cPaste').value.split(/[\s,;]+/).map(s => s.replace(/[₹,]/g, '')).filter(Boolean).map(Number).filter(n => !isNaN(n));
+    if (!nums.length) return alert('No numbers found.');
+    editing.amounts = nums; $('cTenure').value = nums.length; renderGrid();
+  };
+  $('cFile').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { $('cPaste').value = r.result; $('cPasteApply').click(); }; r.readAsText(f); e.target.value = '';
+  };
+  $('chitCancel').onclick = () => $('chitDlg').close();
+  $('chitForm').onsubmit = e => {
+    e.preventDefault();
+    const name = $('cName').value.trim(), start = $('cStart').value;
+    if (!name || !start) return;
+    const amounts = editing.amounts.map(a => Number(a) || 0);
+    const stop = $('cStop').value;
+    if (stop && stop < start) return alert('“Removed after” is before the first installment month.');
+    if (editing.id) Object.assign(state.chits.find(x => x.id === editing.id), { name, start, amounts, stop });
+    else state.chits.push({ id: uid(), name, start, amounts, stop });
+    save(); $('chitDlg').close(); render();
+  };
+
+  // ---------- fixed ----------
+  let editingFixed = null;
+  function renderFixed() {
+    const cur = nowYM();
+    const total = state.fixed.filter(f => fixedActive(f, cur)).reduce((s, f) => s + fixedAmount(f, cur), 0);
+    $('fixedList').innerHTML = state.fixed.length
+      ? state.fixed.map(f => {
+          const range = f.start || f.end ? `${f.start ? 'from ' + label(f.start) : ''} ${f.end ? 'until ' + label(f.end) : ''}` : 'every month';
+          const changes = f.history.slice(1).map(e => `${inr(e.amount)} from ${label(e.from)}`).join(' → ');
+          return `<div class="item fx" data-id="${f.id}"><span class="handle" tabindex="0" role="button" aria-label="Drag to reorder ${esc(f.name)}" title="Drag to reorder">⠿</span><div style="flex:1; min-width:0"><b>${esc(f.name)}</b>${f.end && f.end < cur ? ' <span class="badge">removed</span>' : ''}<div class="muted small">${range}${changes ? ' · changes: ' + changes : ''}</div></div>
+            <div class="row"><span class="amt">${inr(fixedAmount(f, cur))}</span><button class="btn ghost sm" data-edit="${f.id}">Edit</button><button class="btn danger sm" data-rm="${f.id}">Delete</button></div></div>`;
+        }).join('') + `<div class="item"><b>Total this month</b><span class="amt">${inr(total)}</span></div>`
+      : '<div class="empty">No fixed spends yet. Add rent, LIC, SIP, etc.</div>';
+    $('fixedList').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openFixed(b.dataset.edit));
+    $('fixedList').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => openStop('fixed', b.dataset.rm));
+    enableDrag($('fixedList'), 'fixed', renderFixed);
+  }
+
+  // drag (mouse + touch) or Arrow Up/Down on the handle to reorder a list (state[key]) of rows .fx[data-id]
+  function enableDrag(list, key, rerender) {
+    const apply = ids => { state[key] = ids.map(id => state[key].find(x => x.id === id)); save(); rerender(); };
+    list.querySelectorAll('.handle').forEach(handle => {
+      const row = handle.closest('.fx');
+      handle.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button > 0) return;
+        e.preventDefault();
+        row.classList.add('dragging');
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+        const move = ev => {
+          const others = [...list.querySelectorAll('.fx')].filter(r => r !== row);
+          const before = others.find(r => { const bb = r.getBoundingClientRect(); return ev.clientY < bb.top + bb.height / 2; });
+          if (before) { if (row.nextElementSibling !== before) list.insertBefore(row, before); }
+          else if (others.length && others[others.length - 1].nextElementSibling !== row) others[others.length - 1].after(row);
+          // keep the row in view on long lists / phones
+          if (ev.clientY < 70) window.scrollBy(0, -12); else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 12);
+        };
+        const done = () => {
+          handle.removeEventListener('pointermove', move);
+          handle.removeEventListener('pointerup', done);
+          handle.removeEventListener('pointercancel', done);
+          row.classList.remove('dragging');
+          const ids = [...list.querySelectorAll('.fx')].map(r => r.dataset.id);
+          if (ids.join() !== state[key].map(x => x.id).join()) apply(ids); else rerender();
+        };
+        handle.addEventListener('pointermove', move);
+        handle.addEventListener('pointerup', done);
+        handle.addEventListener('pointercancel', done);
+      });
+      handle.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        const ids = state[key].map(x => x.id), i = ids.indexOf(row.dataset.id), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+        if (j < 0 || j >= ids.length) return;
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+        apply(ids);
+        const again = list.querySelector('.fx[data-id="' + row.dataset.id + '"] .handle'); if (again) again.focus();
+      });
+    });
+  }
+  function openFixed(id) {
+    const f = id ? state.fixed.find(x => x.id === id) : null;
+    editingFixed = f ? f.id : null;
+    $('fixedDlgTitle').textContent = f ? 'Edit fixed spend' : 'Add fixed spend';
+    $('fName').value = f ? f.name : ''; $('fEnd').value = f ? f.end || '' : '';
+    if (f) {
+      const from = selected || nowYM();
+      $('fAmtLbl').textContent = 'Amount / month'; $('fAmt').value = fixedAmount(f, from);
+      $('fStartLbl').textContent = 'Amount applies from'; $('fStart').value = from; $('fStart').required = true;
+      $('fNote').textContent = 'The amount applies from the chosen month onwards. Earlier months keep their old amount.';
+    } else {
+      $('fAmtLbl').textContent = 'Amount / month'; $('fAmt').value = '';
+      $('fStartLbl').textContent = 'Starts from (optional)'; $('fStart').value = ''; $('fStart').required = false;
+      $('fNote').textContent = 'Leave dates empty for something that continues forever. Later you can change the amount from any month.';
+    }
+    renderFixedHistory();
+    $('fixedDlg').showModal();
+  }
+  function renderFixedHistory() {
+    const f = state.fixed.find(x => x.id === editingFixed);
+    if (!f) { $('fHistory').innerHTML = ''; return; }
+    $('fHistory').innerHTML = '<div class="muted small" style="margin:10px 0 2px">Amount history</div>' + f.history.map(e =>
+      `<div class="item"><span>${e.from === '0000-01' ? 'Initial' : 'From ' + label(e.from)}</span><span class="row"><span class="amt">${inr(e.amount)}</span>${f.history.length > 1 ? `<button type="button" class="btn danger sm" data-rmh="${e.from}" title="Remove">✕</button>` : ''}</span></div>`).join('');
+    $('fHistory').querySelectorAll('[data-rmh]').forEach(b => b.onclick = () => {
+      f.history = f.history.filter(x => x.from !== b.dataset.rmh);
+      save(); renderFixedHistory(); renderFixed();
+    });
+  }
+  $('addFixed').onclick = () => openFixed();
+  $('fixedCancel').onclick = () => $('fixedDlg').close();
+  $('fixedForm').onsubmit = e => {
+    e.preventDefault();
+    const name = $('fName').value.trim(), amt = Number($('fAmt').value) || 0, from = $('fStart').value, end = $('fEnd').value;
+    if (editingFixed) {
+      const f = state.fixed.find(x => x.id === editingFixed);
+      if (end && from && end < from) return alert('End month is before the month the amount applies from.');
+      f.name = name; f.end = end;
+      if (amt !== fixedAmount(f, from)) { // amount changed -> applies from that month onwards
+        f.history = f.history.filter(x => x.from !== from).concat({ from, amount: amt }).sort((a, b) => a.from < b.from ? -1 : 1);
+      }
+    } else {
+      if (from && end && end < from) return alert('End month is before start month.');
+      state.fixed.push({ id: uid(), name, start: from, end, history: [{ from: from || '0000-01', amount: amt }] });
+    }
+    save(); $('fixedDlg').close(); render();
+  };
+
+  // ---------- backup / restore ----------
+  $('btnExport').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+    a.download = `expense-planner-${nowYM()}.json`; a.click(); URL.revokeObjectURL(a.href);
+  };
+  $('btnImport').onclick = () => $('fileImport').click();
+  $('fileImport').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const s = JSON.parse(r.result);
+        if (!Array.isArray(s.chits) || !Array.isArray(s.fixed)) throw 0;
+        if (!confirm('Replace current data with this backup?')) return;
+        state = withSalary({ chits: s.chits, fixed: s.fixed, extras: s.extras || [], salary: s.salary }); save(); render();
+      } catch (_) { alert('That file is not a valid backup.'); }
+    };
+    r.readAsText(f); e.target.value = '';
+  };
+
+  // ---------- render ----------
+  function render() {
+    if (tab === 'overview') renderOverview();
+    else if (tab === 'chits') renderChits();
+    else renderFixed();
+  }
+  render();
+})();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+<script type="module" src="sync.js"></script>
+</body>
+</html>
